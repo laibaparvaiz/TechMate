@@ -4,54 +4,44 @@ Description: PostgreSQL-backed LangGraph checkpointer factory
              (long-term persistent conversation state, e.g. on Neon).
 """
 
-import psycopg
 from langgraph.checkpoint.postgres import PostgresSaver
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 
 def get_checkpointer(db_url: str):
     """
-    Creates and returns a (checkpointer, connection) pair backed
-    by PostgreSQL. Sets up required checkpoint tables automatically.
-
-    Returns:
-        (checkpointer, conn) - a PostgresSaver instance and the raw
-        psycopg connection it wraps.
-
-    IMPORTANT - connection lifecycle:
-        The returned connection is left OPEN and must be closed by
-        the CALLER when the app shuts down, or left open for the
-        lifetime of a cached Streamlit resource, which closes when
-        the process exits. It is returned alongside the
-        checkpointer specifically so the caller can manage this -
-        do not assume PostgresSaver manages it for you.
+    Returns (checkpointer, pool). The caller keeps the pool open for
+    the app's lifetime (here, a cached Streamlit resource).
 
     Raises:
-        ConnectionError with an actionable message if PostgreSQL
-        isn't reachable.
+        ConnectionError if PostgreSQL can't be reached or set up.
     """
+    pool = ConnectionPool(
+        conninfo=db_url,
+        min_size=1,
+        max_size=5,
+        max_idle=240,
+        check=ConnectionPool.check_connection,
+        kwargs={
+            "autocommit": True,
+            "row_factory": dict_row,
+            "prepare_threshold": None,
+        },
+        open=False,
+    )
 
     try:
-
-        conn = psycopg.connect(
-            db_url,
-            autocommit=True,
-        )
-
+        pool.open(wait=True, timeout=30)
+        checkpointer = PostgresSaver(pool)
+        # Creates checkpoint tables if they don't already exist.
+        checkpointer.setup()
     except Exception as e:
-
+        pool.close()
         raise ConnectionError(
-            "Could not connect to PostgreSQL. Check that DATABASE_URL "
-            "in your .env is correct and the database is reachable. "
-            "(A hosted database such as Neon may be waking up from "
-            "idle - wait a few seconds and try again.) "
+            "Could not connect to or set up PostgreSQL. Check DATABASE_URL "
+            "in your .env and that the database is reachable. "
             f"Original error: {e}"
         ) from e
 
-    checkpointer = PostgresSaver(
-        conn
-    )
-
-    # Creates checkpoint tables if they don't already exist.
-    checkpointer.setup()
-
-    return checkpointer, conn
+    return checkpointer, pool
