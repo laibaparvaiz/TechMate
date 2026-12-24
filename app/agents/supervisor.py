@@ -1982,7 +1982,7 @@ def study_node(state: TechMateState, config: RunnableConfig):
 
             if source_mode in ("web", "mixed"):
 
-                final_response = WEB_SOURCES_NOTE + "\n\n" + final_response
+                final_response = final_response.replace(WEB_SOURCES_NOTE, str()).lstrip(); final_response = WEB_SOURCES_NOTE + "\n\n" + final_response
 
         # ----------------------------------------------------
         # HITL: propose a save (never saves immediately).

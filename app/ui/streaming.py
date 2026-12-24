@@ -25,6 +25,12 @@ import hashlib
 import uuid
 
 import streamlit as st
+import re
+
+
+def _visible(draft):
+    """Hide the Mentor's internal tag while the answer is streaming."""
+    return re.sub(r"\[(W(E(A(K[^\]]*\]?)?)?)?)?\s*$", "", draft)
 
 #making chnages for deployment
 import sys
@@ -93,7 +99,7 @@ LOCAL_USER_ID = "local_user"
 # LANGGRAPH CHECKPOINTER (POSTGRES)
 # ============================================================
 
-@st.cache_resource
+@st.cache_resource(show_spinner='Loading TechMate...')
 def get_checkpointer():
     """
     One PostgreSQL-backed checkpointer per Streamlit process.
@@ -530,8 +536,7 @@ if user_query:
                     # the typing cursor and say what is happening.
                     if generation_started:
 
-                        response_placeholder.markdown(
-                            accumulated_response
+                        response_placeholder.markdown(_visible(accumulated_response)
                         )
 
                         footer_placeholder.caption(message)
@@ -556,8 +561,7 @@ if user_query:
                         expanded=False,
                     )
 
-                    response_placeholder.markdown(
-                        accumulated_response + " ▌"
+                    response_placeholder.markdown(_visible(accumulated_response) + " ▌"
                     )
 
                 # ---------------- VERIFICATION FAILED ----------------
@@ -644,7 +648,7 @@ if user_query:
                 else:
 
                     # Same text: just remove the typing cursor.
-                    response_placeholder.markdown(accumulated_response)
+                    response_placeholder.markdown(_visible(accumulated_response))
 
             else:
 
