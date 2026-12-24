@@ -69,19 +69,19 @@ def get_resilient_llm(temperature: float = 0.2):
 # ============================================================
 
 def get_fallback_llm(temperature: float = 0.2):
-    """Fallback LLM: a smaller Gemini model."""
+    """Fallback LLM on OpenRouter (not the Gemini API key)."""
 
-    if not GEMINI_API_KEY:
+    if not OPENROUTER_API_KEY:
         return None
 
-    from langchain_google_genai import ChatGoogleGenerativeAI
-
-    return ChatGoogleGenerativeAI(
-        model=PRIMARY_MODEL, thinking_level='low',
-        google_api_key=GEMINI_API_KEY,
+    return ChatOpenAI(
+        model="nvidia/nemotron-3.5-lightning:free",
+        openai_api_key=OPENROUTER_API_KEY,
+        openai_api_base="https://openrouter.ai/api/v1",
         temperature=temperature,
         max_retries=1,
-        callbacks=[CallTimer("Gemini")],
+        callbacks=[CallTimer("OpenRouter")],
+        extra_body={"models": ["google/gemma-4-31b-it:free"]},
     )
 
 
@@ -203,7 +203,7 @@ def invoke_with_fallback(primary, fallback, *args, **kwargs):
 
     result = fallback.invoke(*args, **kwargs)
 
-    print("Answered by fallback model (Gemini Flash-Lite).")
+    print("Answered by fallback model (OpenRouter).")
 
     return result
 
