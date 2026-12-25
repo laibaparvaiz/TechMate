@@ -4,20 +4,18 @@ A multi-agent AI study and coding assistant built with **LangGraph** and **Strea
 
 TechMate routes each request to a specialist agent (Study, Mentor, or Coding), answers study questions from your own uploaded material with hallucination checks, falls back to the web when your material doesn't cover a question, and asks for your explicit approval before it writes anything to disk.
 
-<!-- Add a screenshot or short GIF here, e.g. docs/screenshots/chat.png -->
-
 ## Features
 
 - **Supervisor routing.** Obvious requests are routed by rules (zero LLM calls); only ambiguous ones use one LLM routing call.
 - **Study agent with grounded answers (RAG).** Uploaded PDF/TXT/MD files are indexed in FAISS. Answers cite file and page.
 - **Corrective RAG (CRAG).** Each retrieved chunk is graded; only relevant chunks reach generation. The overall result is `correct`, `ambiguous`, or `incorrect`.
-- **Web fallback.** On `ambiguous` or `incorrect`, TechMate searches the web (DuckDuckGo, no API key), labels the answer as web-sourced, and cites URLs.
+- **Web fallback.** On ambiguous or incorrect, TechMate searches the web (via ddgs, no API key), labels the answer as web-sourced, and cites source URLs, or page titles when no valid link is returned.
 - **Self-RAG verification.** Every answer is checked against the context it was written from. If it isn't supported, it is rewritten once, then rejected rather than shown.
 - **PDF notes with confirmation.** Ask for "notes on X as a PDF". TechMate shows the answer, asks yes/no, and only then creates the file. "yes but make it shorter" revises the notes first. PDFs use numbered citations and a Sources list.
 - **Human-in-the-loop (HITL).** File edits, flashcards, notes, and PDF operations (create, merge, split, watermark, annotate, fill form) are proposed first and executed only after you confirm.
 - **Mentor agent.** Read-only programming help (explanations, debugging, code review) with per-user weak-area tracking.
 - **Coding agent.** Creates and edits project files and runs tests, behind the confirmation step.
-- **Provider resilience.** OpenRouter (free models) with automatic fallback to Gemini, plus a circuit breaker that skips a provider whose daily quota is exhausted.
+- **Provider resilience.** Gemini is the primary model, with OpenRouter free models as fallback on rate limits, quota or "high demand" errors. A circuit breaker temporarily skips the primary after a quota or rate-limit error.
 - **Long-term memory.** PostgreSQL-backed LangGraph checkpoints, automatic conversation summarization, and a manual "Force Compress Memory" button.
 - **Privacy.** Sensitive values (keys, secrets) are redacted from responses.
 
@@ -93,8 +91,8 @@ Then open http://localhost:8501, upload a PDF in the sidebar, and start asking q
 
 | Variable | Purpose |
 |---|---|
-| `OPENROUTER_API_KEY` | Primary LLM provider (free models) |
-| `GEMINI_API_KEY` | Fallback LLM provider (the model name is set in `app/config.py`) |
+| `GEMINI_API_KEY` | Primary LLM provider |
+| `OPENROUTER_API_KEY` | Fallback LLM provider (free models) |
 | `DATABASE_URL` | PostgreSQL connection string (for example from Neon) |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB` | Optional alternative to `DATABASE_URL` for a local PostgreSQL |
 
@@ -141,8 +139,9 @@ data/          runtime data (ignored by git)
 
 - **Free-tier quotas.** Both free providers have daily limits. One question uses about 3 to 5 LLM calls (CRAG, generation, Self-RAG, and a retry when needed). When both are exhausted, TechMate says so instead of failing silently. Adding credits to OpenRouter raises its free-model daily limit.
 - **Web answers are checked against the search snippets**, not against the truth of those pages. They are labeled as web-sourced for that reason.
-- **Your documents stay local.** Uploads and the FAISS index live under `data/` and are not committed. Do not commit copyrighted material.
+- **Your documents stay local.** Uploads and the FAISS index are stored under data/ and are not committed. Relevant text from your documents is sent to the model provider to generate answers. Do not commit copyrighted material.
 - **Harmless console noise.** You may see `[ERROR] ... is part of ...ImageProcessorKwargs, but not documented` lines at startup. They come from the installed `transformers` package, not from TechMate, and don't affect behavior.
+- **Limitations** TechMate is currently built for single-user, local use. It has no login or per-user separation of chats and files yet.
 
 ## License
 
